@@ -1,21 +1,28 @@
-# active
-name: Vinted AI Scout Fast Cron
+name: Vinted AI Scout Matrix Cron
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/8 * * * *'
   workflow_dispatch:
 
+concurrency:
+  group: vinted-scout-matrix
+  cancel-in-progress: true
+
 jobs:
-  scrape:
+  scout:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - name: Checkout Private Engine
         uses: actions/checkout@v4
         with:
-          repository: lorenzofieri/Vinted-Scraper-AI
-          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          repository: LorenzoFierini/Vinted-Scraper-AI
+          token: ${{ secrets.ENGINE_PAT }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -24,8 +31,8 @@ jobs:
           cache: 'pip'
 
       - name: Cache Playwright browsers
-        id: playwright-cache
         uses: actions/cache@v4
+        id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-v2-${{ runner.os }}
@@ -33,19 +40,16 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install playwright curl-cffi pillow
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
-            python -m playwright install chromium --with-deps
-          else
-            python -m playwright install-deps chromium
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != 'true' ]; then
+            playwright install chromium
           fi
 
-      - name: Run Vinted Scout
-        timeout-minutes: 4
+      - name: Run Vinted Scout (Shard ${{ matrix.shard }}/4)
         env:
-          PYTHONUNBUFFERED: "1"
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          APP_URL: https://vinted-scraper-ai.vercel.app
+          SHARD_INDEX: ${{ matrix.shard }}
+          TOTAL_SHARDS: 4
         run: python -u scraper_job.py
