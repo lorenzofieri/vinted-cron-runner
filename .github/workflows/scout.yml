@@ -21,7 +21,7 @@ jobs:
       - name: Checkout Private Engine
         uses: actions/checkout@v4
         with:
-          repository: LorenzoFierini/Vinted-Scraper-AI
+          repository: lorenzofieri/Vinted-Scraper-AI
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
 
       - name: Set up Python
